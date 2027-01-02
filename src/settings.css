@@ -548,12 +548,12 @@
   height: 100vh;
 }
 .pill.compact::before {
-  background: #101115;
+  background: #000;
   box-shadow: none;
 }
 .compact .bar-strip {
   display: grid;
-  grid-template: 1fr / 26px 32px minmax(0, 1fr) 20px 26px;
+  grid-template: 1fr / 26px 32px minmax(0, 1fr) 44px 26px;
   gap: 7px;
   width: 100%;
   height: 100%;
@@ -575,7 +575,7 @@
   overflow: hidden;
   text-align: start;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.4;
   color: #f0f0f0;
 }
@@ -590,16 +590,58 @@
     background: #000;
   }
   .meter .compact .bar-strip {
-    grid-template: 1fr 28px / 26px 32px minmax(0, 1fr) 20px 26px;
+    grid-template: 1fr 28px / 26px 32px minmax(0, 1fr) 44px 26px;
     row-gap: 0;
   }
   .meter .compact .inline-caption {
     grid-area: 2 / 1 / 3 / -1;
     margin: 0 5px 5px;
   }
-  .meter .compact .bar-flag {
+  .meter .compact time {
     grid-column: 4;
   }
+}
+.pill.compact .levels {
+  color: #fff;
+}
+.pill.compact time {
+  font: 500 11px/1.2 -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ddd;
+  text-align: center;
+  white-space: nowrap;
+}
+.pill.compact[data-holding] .bar-strip {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  justify-items: center;
+}
+.pill.compact[data-holding] .levels,
+.pill.compact[data-holding] .icon {
+  grid-area: 1 / 1;
+}
+.pill.compact[data-holding] .icon {
+  justify-self: start;
+  width: 23px;
+  height: 23px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pill.compact[data-holding] .state-icon {
+  justify-self: end;
+  background: #ffffff26;
+}
+.pill.compact[data-holding]:is([data-over], [data-demo]:hover, :has(button:focus-visible)) .icon {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pill.compact[data-holding]:is([data-over], [data-demo]:hover, :has(button:focus-visible)) .levels {
+  visibility: hidden;
+}
+.pill.compact[data-holding] .inline-caption {
+  justify-self: stretch;
+}
+.pill.compact[data-holding] time {
+  grid-column: 3;
 }
 .pill.expanded {
   width: 396px;

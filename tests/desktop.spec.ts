@@ -59,6 +59,8 @@ async function desktop(
             case 'plugin:event|unlisten':
               callbacks.delete(data.eventId)
               return
+            case 'meter_hovered':
+              return (window as any).nativeOver ?? Boolean(document.querySelector('.pill:hover'))
             case 'snapshot':
               return structuredClone(config)
             case 'startup':
@@ -675,8 +677,13 @@ test('dictation bar shows the language in use without overflowing', async ({ pag
       })
     }, size)
     const flag = page.locator('.pill .bar-flag')
-    await expect(flag).toHaveText('🇸🇦')
-    await expect(flag).toHaveAttribute('aria-label', 'Arabic')
+    if (size === 'compact') {
+      await expect(flag).toHaveCount(0)
+      await expect(page.locator('.pill time')).toHaveText('00:04')
+    } else {
+      await expect(flag).toHaveText('🇸🇦')
+      await expect(flag).toHaveAttribute('aria-label', 'Arabic')
+    }
     expect(
       await page
         .locator('.pill')
@@ -717,7 +724,7 @@ test('top captions follow the newest words in both directions and clear between 
       .toBeLessThan(2)
     expect(await line.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(37)
   }
-  await expect(page.locator('.bar-flag')).toHaveAttribute('aria-label', 'Арабский')
+  await expect(page.locator('.pill time')).toHaveText('00:12')
   await page.evaluate(() =>
     (window as any).__TAURI_INTERNALS__.emit('recording', {
       phase: 'starting',
@@ -888,8 +895,8 @@ test('shortbar sizes, preview drag and reset persist', async ({ page }) => {
   await page.getByRole('button', { name: strings.en.compact, exact: true }).click()
   const caption = page.locator('.pill.compact .inline-caption')
   await expect(caption).toBeVisible()
-  await expect(caption).toHaveCSS('font-size', '13px')
-  await expect(page.locator('.pill.compact .bar-flag')).toHaveText('🇬🇧')
+  await expect(caption).toHaveCSS('font-size', '12px')
+  await expect(page.locator('.pill.compact time')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Reset position' })).toBeDisabled()
   await expect.poll(async () => (await bar.boundingBox())!.y).toBeLessThan(before.y - 40)
   await expect.poll(() => page.evaluate(() => (window as any).live ?? false)).toBe(false)
@@ -1123,7 +1130,7 @@ test('all overlay sizes keep the waveform and cancellation during recognition', 
       await expect(pill.getByLabel('Cancel')).toBeVisible()
       await expect(pill.locator('.spin')).toHaveCount(0)
       await expect(pill.locator('.levels path')).toHaveAttribute('d', /^M/)
-      await expect(pill.locator('time')).toHaveCount(size === 'small' || size === 'compact' ? 0 : 1)
+      await expect(pill.locator('time')).toHaveCount(size === 'small' ? 0 : 1)
       expect(
         await pill.evaluate(
           (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
@@ -1404,4 +1411,47 @@ test('statistics fit all interface languages at the minimum window size', async 
     return errors
   }, Object.keys(strings))
   expect(failures).toEqual([])
+})
+
+test('top hold reveals controls on hover without moving timer or caption', async ({ page }) => {
+  await desktop(page, '#meter')
+  for (const height of [44, 65]) {
+    await page.setViewportSize({ width: 328, height })
+    await page.evaluate(() => {
+      const api = (window as any).__TAURI_INTERNALS__
+      api.emit('shortbar', { size: 'compact', position: null })
+      api.emit('recording', { holding: true, phase: 'listening', seconds: 73,
+        level: 0.7, text: 'GitHub и Microsoft', lang: 'ru', message: '' })
+    })
+    const bar = page.locator('.pill.compact')
+    await page.mouse.move(350, 90)
+    await expect(bar.locator('.bar-flag')).toHaveCount(0)
+    const controls = bar.locator('button')
+    await expect(controls).toHaveCount(2)
+    await expect(controls.first()).toHaveCSS('opacity', '0')
+    const timer = await bar.locator('time').boundingBox()
+    const caption = await bar.locator('.inline-caption').boundingBox()
+    // Enter while WebKit still believes the pointer is outside.
+    await page.evaluate(() => { (window as any).nativeOver = true })
+    await expect(controls.first()).toHaveCSS('opacity', '1')
+    await page.mouse.move(18, 18)
+    for (const control of await controls.all()) {
+      await expect(control).toHaveCSS('opacity', '1')
+      await control.click({ trial: true })
+    }
+    await expect(bar.locator('.levels')).toBeHidden()
+    expect(await bar.locator('time').boundingBox()).toEqual(timer)
+    expect(await bar.locator('.inline-caption').boundingBox()).toEqual(caption)
+    // A click followed by a missed DOM leave must not pin the controls.
+    await page.mouse.click(160, 18)
+    await page.evaluate(() => { (window as any).nativeOver = false })
+    await expect(bar.locator('.levels')).toBeVisible()
+    await expect(controls.last()).toHaveCSS('opacity', '0')
+    await expect(bar.locator('time')).toHaveText('01:13')
+    await expect(bar.locator('time')).toHaveCSS('font-size', '11px')
+    await expect(bar.locator('.inline-caption')).toHaveCSS('font-size', '12px')
+    await expect(bar.locator('.levels')).toHaveCSS('color', 'rgb(255, 255, 255)')
+    await expect(bar.locator('.inline-caption')).toHaveText('GitHub и Microsoft')
+    expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
+  }
 })

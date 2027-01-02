@@ -50,6 +50,7 @@ export type Snapshot = {
   portable: boolean
 }
 export type Recording = {
+  holding?: boolean
   phase: 'idle' | 'starting' | 'listening' | 'transcribing'
   text: string
   message: Message | ''
@@ -93,6 +94,7 @@ export const native = {
   storage: () => invoke<Space>('storage'),
   remove: (lang: string) => invoke<Space>('remove_pack', { lang }),
   clearCache: () => invoke<Space>('clear_cache'),
+  meterHovered: () => invoke<boolean>('meter_hovered'),
   drag: () => invoke<void>('drag_meter'),
   install: (lang: string) => invoke<string[]>('install', { lang }),
 }

@@ -1029,6 +1029,7 @@ function App({ initial, launchError }: { initial: Snapshot; launchError?: unknow
       )}
       {tab === 'shortbar' && (
         <BarSettings
+          holding={prefs.pushToTalk || prefs.shortcut === 'Fn'}
           locale={locale}
           t={t}
           bar={prefs.shortbar}

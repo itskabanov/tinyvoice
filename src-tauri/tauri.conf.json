@@ -25,6 +25,7 @@
       },
       {
         "label": "meter",
+        "acceptFirstMouse": true,
         "title": "TinyVoice",
         "url": "index.html#meter",
         "width": 350,

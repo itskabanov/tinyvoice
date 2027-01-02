@@ -578,6 +578,7 @@ fn main() {
             install,
             devices,
             audio::microphone,
+            shortbar::meter_hovered,
             shortbar::drag_meter,
             import::transcribe,
             tray::refresh_tray,

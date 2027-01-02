@@ -138,11 +138,25 @@ pub fn place(window: &WebviewWindow, bar: Shortbar) {
     }
 }
 
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
+    fn tv_show_meter(window: *mut std::ffi::c_void) -> bool;
+    fn tv_hide_meter();
+}
+
 pub fn show(app: &AppHandle, bar: Shortbar) {
     if let Some(window) = app.get_webview_window("meter") {
         let _ = app.run_on_main_thread(move || {
             place(&window, bar);
             let _ = window.emit("shortbar", bar);
+            #[cfg(target_os = "macos")]
+            if bar.size == Size::Compact
+                && window
+                    .ns_window()
+                    .is_ok_and(|w| unsafe { tv_show_meter(w) })
+            {
+                return;
+            }
             let _ = window.show();
         });
     }
@@ -189,7 +203,27 @@ pub fn hide(app: &AppHandle) {
             let _ = app.emit_to("main", "storage-error", "saveError");
         }
     }
+    #[cfg(target_os = "macos")]
+    let _ = app.run_on_main_thread(|| unsafe { tv_hide_meter() });
     let _ = window.hide();
+}
+
+// A non-key WebKit window can miss both enter and leave events.
+#[tauri::command]
+pub fn meter_hovered(window: WebviewWindow) -> bool {
+    if window.label() != "meter" {
+        return false;
+    }
+    let (Ok(point), Ok(origin), Ok(size)) = (
+        window.app_handle().cursor_position(),
+        window.inner_position(),
+        window.inner_size(),
+    ) else {
+        return false;
+    };
+    let x = point.x - f64::from(origin.x);
+    let y = point.y - f64::from(origin.y);
+    (0.0..f64::from(size.width)).contains(&x) && (0.0..f64::from(size.height)).contains(&y)
 }
 
 #[cfg(test)]

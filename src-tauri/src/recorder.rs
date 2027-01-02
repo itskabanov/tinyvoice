@@ -30,6 +30,7 @@ pub enum Action {
 
 #[derive(Serialize, Clone, Default)]
 pub struct Status {
+    holding: bool,
     phase: &'static str,
     text: String,
     seconds: u64,
@@ -124,6 +125,7 @@ pub fn run(app: AppHandle, commands: Receiver<Action>) {
             &app,
             Status {
                 phase: "starting",
+                holding: trigger.holding(&preferences),
                 lang: lang.clone(),
                 ..Default::default()
             },
@@ -190,6 +192,11 @@ enum Trigger {
 }
 
 impl Trigger {
+    fn holding(&self, prefs: &Preferences) -> bool {
+        matches!(self, Self::Hold)
+            || matches!(self, Self::Shortcut(_)) && (prefs.push_to_talk || prefs.shortcut == "Fn")
+    }
+
     fn cancelled(&self, action: &Action) -> bool {
         match action {
             Action::Cancel => true,
@@ -290,11 +297,13 @@ fn record(
             Duration::from_secs(count.div_ceil(16000)),
         )));
     }
+    let holding = trigger.holding(prefs);
     let capture = audio::start(&prefs.device)?;
     let start = Instant::now();
     send(
         app,
         Status {
+            holding,
             phase: "listening",
             lang: lang.into(),
             ..Default::default()
@@ -344,6 +353,7 @@ fn record(
             send(
                 app,
                 Status {
+                    holding,
                     phase: "listening",
                     text: preview(&transcript),
                     seconds: start.elapsed().as_secs(),
@@ -358,6 +368,7 @@ fn record(
     send(
         app,
         Status {
+            holding,
             phase: "transcribing",
             text: preview(&transcript),
             seconds: start.elapsed().as_secs().max(1),
